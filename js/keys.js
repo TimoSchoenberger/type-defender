@@ -103,6 +103,101 @@ Zahl Ding Teil Seite Ende Anfang Fehler Ritter Hexe Riese Zwerg König Prinz Pir
 Krone Gold Silber Kiste Pfeil Bogen Schild Helm Kanone Bombe Laser Alaska Lasso Jagd Glas Hall Hass Gag
 `.trim().split(/\s+/).filter(w => w.length <= 9);
 
+// Sentences for the sentence challenge (see SENT_STAGE in engine.js), per language. Hand-written and checked for kids:
+// everyday, friendly scenes only. A sentence falls only if every letter of it is in the key selection (spaces are free);
+// capitals turn small and end punctuation drops when the selection has none. Run server/check-sentences.mjs after edits.
+const SENTENCES = {
+  de: `
+Das Fass lag da.
+Lass das Glas da.
+Ja, das Glas lag da.
+Der Hase ist froh.
+Die Eule sitzt still.
+Der Igel sitzt hier.
+Das Eis ist sehr gut.
+Opa liest die Post.
+Oma hat Tee gekocht.
+Der Hund holt den Ball.
+Die Katze schläft im Haus.
+Die Sonne scheint hell.
+Der Mond ist rund.
+Wir spielen im Garten.
+Ich male ein Bild.
+Mama backt einen Kuchen.
+Papa liest ein Buch.
+Der Vogel singt laut.
+Die Maus sucht Käse.
+Im Wald steht ein Baum.
+Das Pferd läuft schnell.
+Die Kuh frisst Gras.
+Der Fisch schwimmt im See.
+Am Strand liegt Sand.
+Es regnet heute viel.
+Im Winter fällt Schnee.
+Der Ball ist rot und rund.
+Die Blume ist gelb.
+Mein Rad ist blau.
+Wir fahren mit dem Zug.
+Das Boot ist auf dem Meer.
+Die Rakete fliegt hoch.
+Der Drache steigt im Wind.
+Ich trinke ein Glas Milch.
+Der Apfel ist süß.
+Die Banane ist krumm.
+Wir essen heute Pizza.
+Der Frosch hüpft ins Wasser.
+Die Biene fliegt zur Blume.
+Der Bär mag Honig.
+Der Affe klettert hoch.
+Die Ente schwimmt im Teich.
+Das Baby lacht laut.
+Mein Freund ist nett.
+Wir lachen über den Witz.
+Das Kind baut eine Burg.
+Der König trägt eine Krone.
+Der Pirat sucht den Schatz.
+Die Hexe reitet auf dem Besen.
+Der Ritter hat ein Schild.
+Der Roboter kann tanzen.
+Im Zoo gibt es Tiger.
+Die Giraffe ist sehr groß.
+Der Wal ist riesig.
+Der Pinguin mag es kalt.
+Heute ist ein schöner Tag.
+Am Abend wird es dunkel.
+Die Sterne leuchten hell.
+Ich gehe gern zur Schule.
+Die Tafel ist grün.
+Mein Stift ist neu.
+Wir singen ein Lied.
+Ich spiele Gitarre.
+Die Uhr tickt leise.
+Die Tür ist offen.
+Ich putze mir die Zähne.
+Der Hut ist zu groß.
+Die Mütze hält warm.
+Im Sommer ist es heiß.
+Im Herbst fallen Blätter.
+Wir haben heute Ferien.
+Morgen ist ein Fest.
+Danke für deine Hilfe.
+Du bist ein guter Freund.
+Wir tippen ganz schnell.
+Die Bombe ist weg.
+Das Spiel macht Spaß.
+`.trim().split('\n'),
+  en: [] // English comes later, with the UI translation
+};
+function sentencesFor(set, lang = 'de') {
+  const cased = [...set].some(isUpper), out = new Set();
+  for (let t of SENTENCES[lang] || SENTENCES.de) {
+    if (!cased) t = t.toLowerCase();
+    t = t.replace(/[.,!?]/g, c => (set.has(c) ? c : '')).replace(/ +/g, ' ').trim();
+    if ([...t].every(c => c === ' ' || set.has(c))) out.add(t);
+  }
+  return [...out];
+}
+
 const VOWELS = 'aeiouäöü';
 const isLower = c => c !== c.toUpperCase();
 const isUpper = c => c !== c.toLowerCase();
@@ -134,15 +229,16 @@ function syllablesFor(set, R = Math.random) {
 
 // Selection → the content shape the game expects (see POOL in engine.js).
 // A race passes a seeded R, so every device builds exactly the same content.
-function build(sel, R) {
+function build(sel, R, lang = 'de') {
   const set = new Set(sel.chars), t = sel.types || {};
   let letters = t.letters !== false ? [...set] : [];
   const syl = t.syl !== false ? syllablesFor(set, R) : [];
   const words = t.words !== false ? wordsFor(set) : [];
   const ok = words.length >= 3 ? words : [];
+  const sent = t.sent !== false ? sentencesFor(set, lang) : [];
   if (!letters.length && !syl.length && !ok.length) letters = [...set];
   return {
-    id: sel.id, name: sel.name, letters, syl, words: ok,
+    id: sel.id, name: sel.name, letters, syl, words: ok, sentences: sent.length >= 3 ? sent : [],
     start: letters.length ? letters : syl.length ? syl : ok,
     cased: [...set].some(isUpper)
   };
@@ -166,5 +262,5 @@ function detectLayout() {
   return Promise.resolve(guess);
 }
 
-TD.Keys = { LAYOUTS, PRESETS, WORDS, build, wordsFor, syllablesFor, ordered, detectLayout, isUpper };
+TD.Keys = { LAYOUTS, PRESETS, WORDS, SENTENCES, sentencesFor, build, wordsFor, syllablesFor, ordered, detectLayout, isUpper };
 })();

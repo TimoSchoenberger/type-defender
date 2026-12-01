@@ -96,7 +96,9 @@ const Room = {
   async setKey(sel) {
     if (sel.builtin) return { set: sel.id, label: '' };
     const chars = [...sel.chars].sort().join(''), t = sel.types || {};
-    return { set: 'c-' + (await sha(chars + '|' + ['letters', 'syl', 'words'].map(k => +(t[k] !== false)).join(''))).slice(0, 16), label: sel.chars.join('') };
+    // Sentences off adds a suffix; with them on (the default) the key stays what it was before sentences existed.
+    const kind = ['letters', 'syl', 'words'].map(k => +(t[k] !== false)).join('') + (t.sent === false ? '|s0' : '');
+    return { set: 'c-' + (await sha(chars + '|' + kind)).slice(0, 16), label: sel.chars.join('') };
   },
   // Queue the score (keeping the best per board), then try to send everything. Resolves with the server's answer for this one.
   async submit(sel, pace, score) {

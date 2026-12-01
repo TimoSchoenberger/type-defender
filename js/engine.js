@@ -21,6 +21,15 @@ const STAGE = 14;    // seconds per stage ("Stufe") for a player who keeps up at
 const SPLASH = 2.4;  // seconds the big stage number stays in the background
 const COUNT = 0.75;  // seconds per step of the 3-2-1 countdown after a pause
 const RACE_SEC = 2.5; // in a race, difficulty follows the clock: one unit of heat per this many seconds (at full pace)
+// Sentence challenge ("Satz"): from this stage on, a stage may open with a whole sentence. Space locks on to it;
+// typing it to the end clears every bomb on screen. Two variants are being tried out (Game.sentenceMode):
+// 'bonus' drifts across the sky and is gone if not finished in time, 'threat' falls slowly like a giant bomb.
+const SENT_STAGE = 10;
+const SENT_CHANCE = 0.5; // chance per stage that a sentence shows up
+const SENT_SPC = 2.2;    // bonus: seconds of crossing time per character
+const SENT_FALL = 0.35;  // threat: falls at this share of a normal bomb's speed
+const SENT_Y = 130;      // bonus: height of the banner
+const SENT_SPACE = '\u2423'; // spaces are shown as ␣ so they read as a key to press
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[(Math.random() * a.length) | 0];
@@ -55,6 +64,7 @@ const POOL = {
   words: ['haus', 'hund', 'rad', 'eis', 'nase', 'segel', 'kind', 'engel', 'nadel', 'insel', 'regen', 'dach',
     'hand', 'sand', 'feld', 'ring', 'igel', 'kugel', 'fisch', 'ball', 'mond', 'sonne', 'baum', 'maus', 'stern',
     'wolke', 'blume', 'vogel', 'katze', 'apfel', 'brot', 'lampe', 'tiger', 'zebra', 'pizza', 'oma', 'opa'],
+  sentences: ['der hund holt den ball', 'die katze schlaeft im haus', 'oma backt einen kuchen', 'der mond ist rund'],
   cased: false
 };
 // What falls at each difficulty tier, as [pool, weight]; empty pools are skipped.
@@ -355,6 +365,33 @@ function shiftMark(c, b, g) {
   c.save(); c.fillStyle = s.hud.accent; arrowPath(c, x, y); c.fill(); c.restore();
 }
 
+// The sentence banner: typed part, next letter and the rest, like a bomb label but long and with visible spaces.
+// Styles may bring their own drawSentence(c, s, g); this one only uses the style's HUD colours and text font.
+function drawSentence(c, s, g) {
+  const st = g.style, o = st.hud, txt = st.text, f = n => txt.font.replace('{s}', n);
+  const show = s.text.replace(/ /g, SENT_SPACE), x0 = s.x - s.w / 2, y0 = s.y - s.h / 2;
+  c.save();
+  if (!s.active) c.globalAlpha = 0.9;
+  if (o.panel) o.panel(c, x0, y0, s.w, s.h, 'meter');
+  else { c.fillStyle = 'rgba(0,0,0,.5)'; rr(c, x0, y0, s.w, s.h, 12); c.fill(); }
+  if (s.active) { c.strokeStyle = o.accent; c.lineWidth = 3; rr(c, x0 - 4, y0 - 4, s.w + 8, s.h + 8, 14); c.stroke(); }
+  seg(c, show, s.typed, s.x, s.y + 1, { font: f(s.size), done: o.dim, next: o.accent, rest: o.color, under: o.accent, ul: s.size * 0.6,
+    stroke: txt.stroke, lw: Math.min(5, txt.lw || 4) });
+  if (s.mode === 'bonus') { // time left until the banner is gone
+    const left = clamp((W + s.w / 2 - s.x) / (W + s.w), 0, 1);
+    c.fillStyle = o.barTrack || 'rgba(0,0,0,.25)'; c.fillRect(x0 + 12, y0 + s.h - 7, s.w - 24, 4);
+    c.fillStyle = o.bar || o.accent; c.fillRect(x0 + 12, y0 + s.h - 7, (s.w - 24) * left, 4);
+  }
+  if (!s.active) {
+    c.globalAlpha = 0.65 + 0.35 * Math.sin(g.t * 6);
+    c.font = f(15); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    const tag = s.typed ? 'Leertaste: weiter' : 'Leertaste: Satz starten';
+    if (txt.stroke) { c.lineWidth = 4; c.strokeStyle = txt.stroke; c.strokeText(tag, s.x, y0 - 14); }
+    c.fillStyle = o.accent; c.fillText(tag, s.x, y0 - 14);
+  }
+  c.restore();
+}
+
 const LAYERS = new Map();
 
 class Game {
@@ -367,16 +404,17 @@ class Game {
     this.onOver = null;  // called with the game when a play-mode run ends
     this.edges = {}; this.fill = false;
     this.splash = false; // a big stage number in the background on each new stage, instead of the small floating one
+    this.sentenceMode = 'bonus'; this.sentStage = SENT_STAGE; // see SENT_STAGE
     this.resize(); this.reset();
   }
-  setStyle(style) { this.style = style; for (const b of this.bombs) this.measure(b); }
+  setStyle(style) { this.style = style; for (const b of this.bombs) this.measure(b); if (this.sentence) this.measureSentence(this.sentence); }
   reset() {
     Object.assign(this, {
       t: 0, bombs: [], shots: [], lasers: [], parts: [], texts: [],
       target: null, hint: null, score: 0, combo: 0, kills: 0, hits: 0, errors: 0,
       jam: 0, recoil: 0, shake: 0, flash: 0, angle: -Math.PI / 2,
       weapon: 'cannon', weaponT: 0, powerIdx: 0, shield: false, shieldVis: 0, shieldT: 0,
-      letThrough: null, over: false, overT: 0, roomLine: '', paused: false, countT: 0, stageSeen: 1, splashT: SPLASH, splashN: 1, won: false, spawned: 0, spawnT: 0.6, aiT: 0.8, nid: 1
+      letThrough: null, sentence: null, over: false, overT: 0, roomLine: '', paused: false, countT: 0, stageSeen: 1, splashT: SPLASH, splashN: 1, won: false, spawned: 0, spawnT: 0.6, aiT: 0.8, nid: 1
     });
     if (this.mode === 'auto') for (const y of [80, 190, 290, 380]) { const b = this.spawn(); if (b) b.y = y; }
   }
@@ -459,6 +497,71 @@ class Game {
     this.bombs.push(b); this.spawned++;
     return b;
   }
+  // ---------- sentence challenge ----------
+  // Called once per new stage. In a race the draw comes from the shared seed, so every device gets the same sentence.
+  maybeSentence(n) {
+    const list = this.content.sentences;
+    if (this.mode !== 'play' || this.sentence || !list || list.length < 3 || n < this.sentStage) return;
+    const R = this.race ? rng(this.race.seed + n * 104729) : Math.random;
+    if (R() >= SENT_CHANCE) return;
+    const mode = this.sentenceMode === 'threat' ? 'threat' : 'bonus';
+    const s = { text: list[(R() * list.length) | 0], typed: 0, active: false, mode, size: 26, h: 50 };
+    this.measureSentence(s);
+    if (mode === 'bonus') { s.x = -s.w / 2; s.y = SENT_Y; s.vx = (W + s.w) / (s.text.length * SENT_SPC); s.vy = 0; }
+    else { s.x = W / 2; s.y = -s.h / 2; s.vx = 0; s.vy = (24 + Math.min(36, this.heat() * 0.7) + this.extra() * 0.3) * SENT_FALL; }
+    this.sentence = s;
+  }
+  // Font size that fits the stage, the banner's width and the centre of every letter (for aiming).
+  measureSentence(s) {
+    const c = this.ctx, f = this.style.text.font, show = s.text.replace(/ /g, SENT_SPACE);
+    for (s.size = 26; s.size > 14; s.size--) { c.font = f.replace('{s}', s.size); if (c.measureText(show).width <= W - 120) break; }
+    c.font = f.replace('{s}', s.size);
+    s.tw = c.measureText(show).width; s.w = s.tw + 48;
+    s.offs = [...show].map((ch, i) => c.measureText(show.slice(0, i)).width + c.measureText(ch).width / 2 - s.tw / 2);
+  }
+  sentPoint(s) { const i = Math.min(s.typed, s.text.length - 1); return { x: s.x + s.offs[i], y: s.y }; }
+  sentVisible(s) { return s.x + s.w / 2 > 20 && s.x - s.w / 2 < W - 20 && s.y + s.h / 2 > 10; }
+  // Stand-in bomb for the style hooks (explode, chip, shieldHit, cityHit) at a point of the banner.
+  fake(x, y) { return { x, y, w: 60, h: 52, tw: 30, text: 'satz', kick: 0, age: 0, phase: 0, tint: 0, seed: 1 }; }
+  sentKey(s) {
+    const p = this.sentPoint(s);
+    s.typed++; this.combo++; this.hits++;
+    this.angle = clamp(Math.atan2(p.y - CANNON.y, p.x - CANNON.x), -Math.PI + 0.12, -0.12);
+    this.recoil = 1;
+    const tip = this.tip(), pt = this.fake(p.x, p.y + s.h * 0.2);
+    this.style.muzzle?.(this, tip);
+    this.shots.push(this.shotTo(tip, pt, false)); this.sfx('shoot');
+    if (s.typed >= s.text.length) this.sentenceDone(s);
+    this.checkPower();
+  }
+  // The whole sentence typed: it explodes and takes every bomb on screen with it.
+  // The cleared bombs score, but do not count as kills, so the run's difficulty does not jump ahead.
+  sentenceDone(s) {
+    this.sentence = null; this.target = null;
+    for (const b of this.bombs) if (!b.dead) this.destroy(b, true, false);
+    this.score += 10 * s.text.length;
+    for (let i = 0; i < 5; i++) this.style.explode(this, this.fake(s.x - s.tw / 2 + (s.tw * (i + 0.5)) / 5, s.y));
+    this.shake = Math.max(this.shake, 10); this.flash = Math.max(this.flash, 0.5);
+    this.say('Satz geschafft!', W / 2, 220, { size: 44, life: 1.6, vy: -12, kind: 'power' });
+    this.sfx('power');
+  }
+  moveSentence(dt) {
+    const s = this.sentence;
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    if (s.mode === 'bonus') { if (s.x - s.w / 2 > W) { this.sentence = null; this.sfx('end'); } return; }
+    const line = this.shield ? Math.min(IMPACT, domeY(s.x)) : IMPACT;
+    if (s.y + s.h / 2 < line) return;
+    // threat: it landed. A shield takes it like a bomb, otherwise the run is over.
+    const b = this.fake(s.x, s.y);
+    this.sentence = null;
+    if (this.shield) {
+      this.shield = false; this.letThrough = null;
+      this.style.shieldHit?.(this, b); this.style.explode(this, b); this.shake = 10; this.sfx('shield');
+      return;
+    }
+    this.style.explode(this, b); this.sfx('boom'); this.style.cityHit?.(this, b); this.shake = 14; this.flash = 1;
+    this.lose();
+  }
   tip() { return { x: CANNON.x + Math.cos(this.angle) * BARREL, y: CANNON.y + Math.sin(this.angle) * BARREL }; }
   p(o) { if (this.parts.length < 420) this.parts.push(Object.assign({ vx: 0, vy: 0, rot: 0, vr: 0, g: 0, drag: 0 }, o, { max: o.life })); }
   say(text, x, y, o = {}) { this.texts.push(Object.assign({ text, x, y, size: 30, vy: -30, rot: 0 }, o, { life: o.life || 1, max: o.life || 1 })); }
@@ -478,9 +581,21 @@ class Game {
     if (this.over) { if (!this.race && (k === 'Enter' || k === ' ') && this.overT > 0.6) this.reset(); return; }
     if (this.paused) { if (k === 'Enter' || k === ' ') this.resume(); return; }
     if (this.countT > 0) return;
-    if (k === 'Backspace') { if (this.target) { this.target.typed = 0; this.target = null; } return; }
+    const s = this.sentence;
+    if (k === 'Backspace') {
+      if (s && s.active) { s.active = false; return; } // leaving the sentence keeps what was typed; Space picks it up again
+      if (this.target) { this.target.typed = 0; this.target = null; }
+      return;
+    }
     if (!k || k.length !== 1 || this.jam > 0) return;
     if (!this.content.cased) k = k.toLowerCase(); // without capitals in the set, Caps Lock should not hurt
+    if (s && s.active) { if (s.text[s.typed] === k) this.sentKey(s); else this.misfire(); return; }
+    // No bomb starts with a space, so Space is free to lock on to the sentence.
+    if (k === ' ' && s && this.sentVisible(s)) {
+      if (this.target) { this.target.typed = 0; this.target = null; }
+      s.active = true; this.sfx('tick');
+      return;
+    }
     const t = this.target;
     if (t) { if (t.text[t.typed] === k) this.hitKey(t); else this.misfire(); return; }
     // Lock on: the lowest (most dangerous) bomb whose word starts with this letter.
@@ -490,7 +605,12 @@ class Game {
     this.target = best; this.hitKey(best);
   }
   // A running game pauses; resume() counts down 3-2-1 before it continues.
-  pause() { if (this.mode === 'play' && !this.over && !this.race) { this.paused = true; this.countT = 0; if (this.target) { this.target.typed = 0; this.target = null; } } }
+  pause() {
+    if (this.mode !== 'play' || this.over || this.race) return;
+    this.paused = true; this.countT = 0;
+    if (this.target) { this.target.typed = 0; this.target = null; }
+    if (this.sentence) this.sentence.active = false;
+  }
   resume() { if (this.paused) { this.paused = false; this.countT = 3 * COUNT; this.sfx('tick'); } }
   get frozen() { return this.paused || this.countT > 0; }
   // The race ended while this player was still in: they won (or the race was called off).
@@ -557,11 +677,12 @@ class Game {
     if (sh.final) this.destroy(b);
     else { b.kick = 1; this.style.chip?.(this, b, sh); this.sfx('chip'); }
   }
-  destroy(b, scored = true) {
+  // kill: whether it counts towards the run's heat (bombs cleared by a sentence do not)
+  destroy(b, scored = true, kill = true) {
     if (b.dead) return;
     b.dead = b.doomed = true;
     if (this.target === b) this.target = null;
-    if (scored) { this.kills++; this.score += 10 * b.text.length; }
+    if (scored) { if (kill) this.kills++; this.score += 10 * b.text.length; }
     this.style.explode(this, b); this.sfx('boom');
   }
   impact(b) {
@@ -571,6 +692,9 @@ class Game {
       return;
     }
     this.destroy(b, false); this.style.cityHit?.(this, b); this.shake = 14; this.flash = 1;
+    this.lose();
+  }
+  lose() {
     if (this.mode === 'play') {
       this.over = true; this.overT = 0; this.target = null;
       if (this.score > this.best) { this.best = this.score; if (!this.onOver) store.set('td-best', this.best); }
@@ -611,6 +735,7 @@ class Game {
     if (this.mode === 'play' && n > this.stageSeen && !this.over) {
       this.stageSeen = n; this.sfx('stage');
       if (this.splash) { this.splashT = 0; this.splashN = n; } else this.say(`Stufe ${n}`, W / 2, 200, { size: 34, life: 1.2, vy: -14, kind: 'power' });
+      this.maybeSentence(n);
     }
     if (this.splashT < SPLASH) this.splashT += dt;
     this.shake = Math.max(0, this.shake - dt * 30);
@@ -632,6 +757,7 @@ class Game {
         const line = this.shield ? Math.min(IMPACT, domeY(b.x)) : IMPACT;
         if (!b.doomed && b.y + b.h / 2 >= line) { this.impact(b); if (this.over) break; }
       }
+      if (this.sentence && !this.over) this.moveSentence(dt);
       if (this.mode === 'auto') this.ai(dt);
     }
     for (const sh of this.shots) {
@@ -659,8 +785,9 @@ class Game {
     this.texts = this.texts.filter(x => x.life > 0);
     // Aim at the locked bomb, or hint at the most dangerous one.
     this.hint = null;
-    if (!this.target && !this.over) for (const b of this.bombs) if (!b.doomed && b.y > 20 && (!this.hint || b.y > this.hint.y)) this.hint = b;
-    const tb = this.target || this.hint;
+    const sp = this.sentence && this.sentence.active ? this.sentPoint(this.sentence) : null;
+    if (!sp && !this.target && !this.over) for (const b of this.bombs) if (!b.doomed && b.y > 20 && (!this.hint || b.y > this.hint.y)) this.hint = b;
+    const tb = sp || this.target || this.hint;
     const want = tb ? clamp(Math.atan2(tb.y - CANNON.y, tb.x - CANNON.x), -Math.PI + 0.12, -0.12) : -Math.PI / 2;
     this.angle = lerp(this.angle, want, Math.min(1, dt * 10));
   }
@@ -688,6 +815,7 @@ class Game {
     if (s.beginWorld) { const t = s.worldTop || 0; c.save(); c.beginPath(); c.rect(0, -t, W, H + t); c.clip(); } // labels end where the world buffer does
     for (const b of this.bombs) { s.drawLabel(c, b, this); shiftMark(c, b, this); }
     if (s.beginWorld) c.restore();
+    if (this.sentence) s.drawSentence ? s.drawSentence(c, this.sentence, this) : drawSentence(c, this.sentence, this);
     const tb = this.target || this.hint;
     if (tb) s.drawReticle(c, tb, this, tb === this.target);
     for (const x of this.texts) s.drawText ? s.drawText(c, x, this) : ftext(c, x, s.text);
@@ -703,7 +831,7 @@ class Game {
 window.TD = {
   W, H, GROUND, IMPACT, CANNON, BARREL, DOME, STREAK, POWER_T, PACE, POOL, domeY,
   util: { rand, pick, clamp, lerp, rng }, store, Sfx, Game, styles: [],
-  rr, star, skyline, seg, ftext, hud, gauge, over, arrowPath,
+  rr, star, skyline, seg, ftext, hud, gauge, over, arrowPath, drawSentence,
   clearLayers: () => LAYERS.clear()
 };
 })();

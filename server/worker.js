@@ -142,14 +142,15 @@ async function touch(env, room) {
 // null means every key set counts. Otherwise a list of presets ({ set: 'p-home1' }) and custom sets
 // ({ set: 'c-…', name, chars, types }); the server derives each custom key itself, exactly like js/room.js does.
 const roomSets = room => (room.sets ? JSON.parse(room.sets) : null);
-const customKey = async (chars, types) => 'c-' + (await hash([...chars].sort().join('') + '|' + ['letters', 'syl', 'words'].map(k => +(types[k] !== false)).join(''))).slice(0, 16);
+// Sentences off adds a suffix; with them on (the default) the key stays what it was before sentences existed.
+const customKey = async (chars, types) => 'c-' + (await hash([...chars].sort().join('') + '|' + ['letters', 'syl', 'words'].map(k => +(types[k] !== false)).join('') + (types.sent === false ? '|s0' : ''))).slice(0, 16);
 // One key set from a client: a preset id, or a custom set's name, keys and what falls. null when it makes no sense.
 async function cleanSet(e) {
   if (e && /^p-[a-z0-9]{1,16}$/.test(e.set)) return { set: e.set };
   const chars = Array.isArray(e && e.chars) ? [...new Set(e.chars.map(String).filter(c => [...c].length === 1))] : [];
   const name = [...String((e && e.name) || '').trim()].slice(0, 24).join('');
   if (!chars.length || chars.length > 100 || !name) return null;
-  const types = { letters: e.types?.letters !== false, syl: e.types?.syl !== false, words: e.types?.words !== false };
+  const types = { letters: e.types?.letters !== false, syl: e.types?.syl !== false, words: e.types?.words !== false, sent: e.types?.sent !== false };
   return { set: await customKey(chars, types), name, chars, types };
 }
 async function putSets(req, env, room) {

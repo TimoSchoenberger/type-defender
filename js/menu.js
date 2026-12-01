@@ -26,7 +26,7 @@ const ROOM_ERRORS = {
   'slow-down': 'Zu viele Versuche auf einmal. Warte kurz und versuch es dann nochmal.'
 };
 const roomError = err => ROOM_ERRORS[err && err.code] || 'Das hat nicht geklappt. Versuch es nochmal.';
-const typesKey = (sel, types) => [...sel].sort().join('') + '|' + ['letters', 'syl', 'words'].map(t => +!!types[t]).join('');
+const typesKey = (sel, types) => [...sel].sort().join('') + '|' + ['letters', 'syl', 'words', 'sent'].map(t => +!!types[t]).join('');
 
 const M = {
   screen: null, look: 'comic', layout: 'de', pace: 3, sets: [], best: {}, fresh: null, onStart: null, onScreen: null,
@@ -436,7 +436,7 @@ const M = {
     this.record = rec && !copy ? rec : null;
     this.nameHint = rec ? (copy ? rec.name + ' (eigene)' : rec.name) : '';
     this.sel = new Set(rec ? rec.chars : []);
-    this.types = { letters: true, syl: true, words: true, ...(rec && rec.types) };
+    this.types = { letters: true, syl: true, words: true, sent: true, ...(rec && rec.types) };
     this.base = typesKey(this.sel, this.types);
     this.sticky = false; this.held = false;
     for (const c of document.querySelectorAll('#m-edit [data-type]')) c.checked = !!this.types[c.dataset.type];
@@ -473,11 +473,15 @@ const M = {
       : '<span class="mn-empty">Noch keine Taste an. Tippe einfach los!</span>';
     const words = Keys.wordsFor(this.sel), wbox = document.querySelector('#m-edit [data-type="words"]');
     wbox.disabled = words.length < 3; wbox.closest('label').title = wbox.disabled ? 'Mit diesen Tasten gibt es zu wenige Wörter' : '';
+    // Sentences are an extra on top of what falls, so they do not count for the "at least one" rule.
+    const sents = Keys.sentencesFor(this.sel), sbox = document.querySelector('#m-edit [data-type="sent"]');
+    sbox.disabled = sents.length < 3; sbox.closest('label').title = sbox.disabled ? 'Mit diesen Tasten passen zu wenige Sätze' : 'Ab Stufe 10 kann ein ganzer Satz kommen';
     const sorted = words.sort((a, b) => a.length - b.length || a.localeCompare(b, 'de')), step = Math.max(1, Math.floor(sorted.length / 10));
     const sample = sorted.filter((_, i) => i % step === 0).slice(0, 10);
     $('m-words').innerHTML = !chars.length ? ''
       : words.length >= 3 ? `<b>${words.length} Wörter</b> passen, zum Beispiel: ${sample.map(esc).join(' · ')}`
       : 'Mit diesen Tasten gibt es kaum Wörter. Es fallen Buchstaben und Silben.';
+    if (chars.length && sents.length >= 3 && this.types.sent !== false) $('m-words').innerHTML += ` Dazu <b>${sents.length} Sätze</b> ab Stufe 10.`;
     const lows = [...this.sel].filter(c => c !== c.toUpperCase() && c.toUpperCase().length === 1 && L.where.has(c.toUpperCase()));
     const allUp = lows.length && lows.every(c => this.sel.has(c.toUpperCase()));
     $('m-upper').textContent = this.label(allUp ? 'Großbuchstaben weg' : 'Großbuchstaben dazu');

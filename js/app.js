@@ -18,6 +18,12 @@ const arena = new Game(arenaCanvas, saved || byId.comic, 'play');
 arena.onMenu = true;
 arena.fill = true;
 arena.splash = store.get('td-splash', true);
+// Sentence challenge, two variants on trial: ?satz=bonus or ?satz=threat picks one and remembers it;
+// ?satzstufe=2 lets sentences start earlier for testing (this page load only).
+const query = new URLSearchParams(location.search);
+if (query.has('satz')) store.set('td-satz', query.get('satz') === 'threat' ? 'threat' : 'bonus');
+arena.sentenceMode = store.get('td-satz', 'bonus');
+if (+query.get('satzstufe') > 0) arena.sentStage = +query.get('satzstufe');
 
 // Renders outside the animation loop get the same guard: one bad frame must not break the page.
 function safeRender(g) { try { g.render(); } catch (err) { console.error(err); } }
