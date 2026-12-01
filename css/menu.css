@@ -1,5 +1,5 @@
 /* ---------- Start menu and key picker ----------
-   One layout, six looks. The base rules only read tokens; each [data-look] sets its own tokens plus a few touches.
+   One layout, seven looks. The base rules only read tokens; each [data-look] sets its own tokens plus a few touches.
    The menu belongs to the game art, so its palettes are fixed rather than following the page theme. */
 .mn {
   /* Comic Pop is the base token set. */
@@ -285,6 +285,30 @@
 .mn[data-look="sea"] .mn-card, .mn[data-look="sea"] .mn-pace, .mn[data-look="sea"] .mn-room, .mn[data-look="sea"] .mn-panel, .mn[data-look="sea"] .mn-bubble { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .mn[data-look="sea"] .mn-card::before { height: 8px; border-bottom: 0; border-radius: 18px 18px 0 0; }
 .mn[data-look="sea"] .mn-bubble::before, .mn[data-look="sea"] .mn-bubble::after { display: none; }
+
+/* ---- Unicorn: pastel candy stickers under a rainbow ---- */
+.mn[data-look="unicorn"] {
+  --ink: #5b3a8c; --mute: #8a6fb3; --panel: #fffaff; --dialog: #fffaff; --soft: #f6ecff; --line: #e3c9ff; --bw: 2.5px;
+  --r: 20px; --r-sm: 12px; --btn-r: 999px; --kb-r: 22px; --mk-r: 3px; --bubble-r: 20px;
+  --shadow: 0 4px 0 #f3c2e2, 0 10px 22px rgba(91,58,140,.16); --shadow-md: 0 3px 0 #f3c2e2, 0 6px 14px rgba(91,58,140,.14);
+  --shadow-hi: 0 6px 0 #f3c2e2, 0 16px 30px rgba(91,58,140,.22); --shadow-lo: 0 2px 0 #f3c2e2, 0 3px 8px rgba(91,58,140,.14);
+  --lift: translateY(-3px); --press: translateY(1px);
+  --display: "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif; --display-w: 700; --display-ls: 0; --body: Fredoka, "Avenir Next Rounded", system-ui, sans-serif; --body-w: 600;
+  --title: #fff; --title-rot: -1deg; --title-size: clamp(2.1rem, 4.8vw, 3.3rem); --title-fx: 3px 3px 0 #ff7eb9, 6px 6px 0 #b28dff, 9px 9px 0 #6cc6ff;
+  --name-size: 1.5rem; --btn-size: 1.15rem; --sec-size: 1.25rem; --seg-size: 1rem; --tag-size: .92rem; --los-size: 1.05rem;
+  --accent: #ff4fa3; --accent-ink: #fff; --badge: #b28dff; --badge-ink: #fff; --go: #5fd6a8; --go-ink: #fff;
+  --on: #8ff0d0; --on-ink: #5b3a8c; --hi: #fff38a; --hi-ink: #5b3a8c; --upper: #ff4fa3;
+  --band: #ff7eb9; --band-own: #b28dff; --sec-bg: #5b3a8c; --sec-ink: #fffaff; --sec-line: transparent; --own-ink: #fff;
+  --kb: #c9a7ff; --kb-line: #b28dff; --kb-shadow: 0 6px 0 #a184d6, 0 16px 30px rgba(91,58,140,.25);
+  --key: #fffaff; --key-ink: #5b3a8c; --key-line: #e3c9ff; --key-bw: 2px; --key-r: 12px; --key-shadow: 0 3px 0 #a184d6;
+  --key-w: 600; --fn: #ac8ee0; --fn-ink: #f6ecff; --alt: #a993cc; --mk: #f6ecff; --mk-line: #e3c9ff; --mk-fn: #e8dcfb;
+  --new-line: #b28dff; --focus: #ff4fa3; --modal: rgba(91,58,140,.55); --frame: 0 solid transparent;
+  --bg: radial-gradient(circle at 50% 100%, transparent 0 52%, rgba(178,141,255,.28) 52% 54%, rgba(108,198,255,.28) 54% 56%, rgba(126,224,138,.28) 56% 58%,
+      rgba(255,224,102,.28) 58% 60%, rgba(255,164,92,.28) 60% 62%, rgba(255,107,139,.28) 62% 64%, transparent 64%),
+    linear-gradient(#b9a6ff, #ffc6e8 60%, #ffe6d1);
+}
+.mn[data-look="unicorn"] .mn-card::before { height: 10px; border-bottom: 0; border-radius: 18px 18px 0 0; background: linear-gradient(90deg, #ff6b8b, #ffa45c, #ffe066, #7ee08a, #6cc6ff, #b28dff); }
+.mn[data-look="unicorn"] .mn-card.own::before { background: var(--band-own); }
 
 /* Narrow layouts */
 /* Class or family room: a panel under the tempo slider, plus the join and leaderboard dialogs. */

@@ -19,7 +19,7 @@ No account, no ads, no tracking. Works in any modern browser, can be installed a
 - **Races (last one standing):** in a room, everyone opens *Wettrennen*, the room's creator picks the keys and starts. All devices get the same bombs and the same rising difficulty; a list shows who is still in and who is out after how long. The last one left wins.
 - A single capital letter gets a small ⇧ arrow, so C and c, O and o or I and l can be told apart.
 
-There are six styles (Neon, Pixel, Doodle, Paper, Comic, Deep Sea), each with its own art, sounds and live-synthesised music. You can switch styles at any time, even mid-game.
+There are seven styles (Neon, Pixel, Doodle, Paper, Comic, Deep Sea, Unicorn), each with its own art, sounds and live-synthesised music. You can switch styles at any time, even mid-game.
 
 A physical keyboard is needed. On tablets a Bluetooth keyboard works. Both German QWERTZ and English QWERTY layouts are supported.
 
@@ -54,7 +54,7 @@ Any static file server works. Pushing to `main` publishes the site through GitHu
 | `css/app.css` | App shell and style picker. |
 | `css/menu.css` | Start menu and key editor. One layout; each style's look is a set of CSS tokens under `.mn[data-look=…]`. |
 | `js/engine.js` | Game rules, timing, input, power-ups and the shared HUD, drawn on a logical 960×600 stage. Difficulty ramps read `heat()` = hits × tempo factor (`PACE`); past `RAMP` they keep rising without a cap. A stage (`STAGE`) is a fixed stretch of time at the bomb rate, not a fixed number of hits. |
-| `js/s-*.js` | The six art styles: drawing code, sounds and song for each. |
+| `js/s-*.js` | The seven art styles: drawing code, sounds and song for each. |
 | `js/music.js` | Step sequencer that synthesises each style's song live. It gets busier as a run heats up and adds a layer during power-ups. |
 | `js/keys.js` | QWERTZ and QWERTY layouts, preset key sets, the German word list, and the code that turns a key selection into letters, syllables and words. |
 | `js/db.js` | Browser storage for custom key sets and records (IndexedDB, with a localStorage fallback). |

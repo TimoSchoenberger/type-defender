@@ -68,7 +68,7 @@ function paintSound() {
   splashBtn.textContent = arena.splash ? 'Stufen: an' : 'Stufen: aus'; splashBtn.setAttribute('aria-pressed', String(arena.splash));
 }
 const HELP = {
-  pick: 'Klick auf einen Stil oder drück 1 bis 6 · Pfeiltasten: wählen · Enter: los',
+  pick: `Klick auf einen Stil oder drück 1 bis ${tiles.length} · Pfeiltasten: wählen · Enter: los`,
   home: 'Klick auf eine Karte oder drück Enter · ← →: Tempo · Esc: Stil wählen',
   edit: 'Tippe Tasten zum An- und Ausschalten · ⇧ halten: Großbuchstaben und Zeichen · Enter: fertig · Esc: zurück',
   game: 'Tippe die Zeichen auf den Bomben · Rücktaste: Ziel lösen · Esc: Pause',
